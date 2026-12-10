@@ -45,7 +45,6 @@ type TasksView struct {
 	clients     *awsclient.ClientSet
 	spinner     spinner.Model
 	serviceName string
-	taskDefARN  string
 	lastFetch   time.Time
 	filter      FilterBox
 	sortKey     string
@@ -54,7 +53,7 @@ type TasksView struct {
 	height      int
 }
 
-func NewTasksView(ctx config.Context, clients *awsclient.ClientSet, serviceName, taskDefARN string) TasksView {
+func NewTasksView(ctx config.Context, clients *awsclient.ClientSet, serviceName string) TasksView {
 	t := table.New(
 		table.WithFocused(true),
 		table.WithStyles(tasksTableStyles()),
@@ -75,7 +74,6 @@ func NewTasksView(ctx config.Context, clients *awsclient.ClientSet, serviceName,
 		clients:     clients,
 		spinner:     sp,
 		serviceName: serviceName,
-		taskDefARN:  taskDefARN,
 		filter:      NewFilterBox(),
 		sortAsc:     true,
 	}
@@ -168,7 +166,7 @@ func (m *TasksView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			task := m.visible[cursor]
-			return m, logsForTask(m.ctx, m.clients, task, m.taskDefARN)
+			return m, logsForTask(m.ctx, m.clients, task, task.TaskDefARN)
 		case key.Matches(msg, model.GlobalKeys.Describe):
 			cursor := m.table.Cursor()
 			if cursor < 0 || cursor >= len(m.visible) {
@@ -182,7 +180,8 @@ func (m *TasksView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if cursor < 0 || cursor >= len(m.visible) {
 				return m, nil
 			}
-			dv := NewContainerDetailView(m.ctx, m.clients, m.taskDefARN)
+			task := m.visible[cursor]
+			dv := NewContainerDetailView(m.ctx, m.clients, task.TaskDefARN)
 			return m, func() tea.Msg { return model.NavigatePushMsg{View: &dv} }
 		case key.Matches(msg, model.GlobalKeys.Shell):
 			cursor := m.table.Cursor()
