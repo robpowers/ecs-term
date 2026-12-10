@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -235,6 +236,8 @@ func (c *ClientSet) DescribeTaskDefinition(ctx context.Context, taskDefARN strin
 				ValueFrom: aws.ToString(s.ValueFrom),
 			})
 		}
+		sort.Slice(detail.EnvVars, func(i, j int) bool { return detail.EnvVars[i].Name < detail.EnvVars[j].Name })
+		sort.Slice(detail.Secrets, func(i, j int) bool { return detail.Secrets[i].Name < detail.Secrets[j].Name })
 		for _, pm := range cd.PortMappings {
 			mapping := domain.PortMapping{Protocol: string(pm.Protocol)}
 			if pm.ContainerPort != nil {
