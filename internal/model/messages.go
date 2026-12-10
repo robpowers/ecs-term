@@ -101,5 +101,9 @@ type ExecFinishedMsg struct{ Err error }
 // Refresh tick
 type RefreshTickMsg struct{ T time.Time }
 
+// LogsRetryMsg fires after a delay following a failed log fetch, telling
+// LogsView to retry automatically instead of waiting for a manual refresh.
+type LogsRetryMsg struct{}
+
 // Error overlay dismissed
 type ErrorDismissedMsg struct{}

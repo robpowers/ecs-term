@@ -74,6 +74,12 @@ func NewLogsView(ctx config.Context, clients *awsclient.ClientSet, taskARN, task
 // session doesn't grow without bound.
 const rawEventsCap = 5000
 
+// logsRetryDelay is how long LogsView waits before automatically retrying a
+// failed log fetch (e.g. a GetLogEvents call that hit its context deadline).
+// These are usually transient — a slow CloudWatch response or a momentary
+// network blip — so we retry quietly instead of surfacing a blocking error.
+const logsRetryDelay = 10 * time.Second
+
 func (m *LogsView) ViewID() model.ViewID { return model.ViewLogs }
 
 func (m *LogsView) KeyHints() []string {
@@ -183,10 +189,16 @@ func (m *LogsView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loading = false
 		if msg.Err != nil {
 			m.err = msg.Err
-			if m.viewport.Height > 0 {
-				m.viewport.SetContent(ui.ErrorFgStyle.Render("Error: " + msg.Err.Error() + "\n\nPress r to retry"))
+			// Only replace the viewport with the error when there's nothing
+			// else to show — otherwise leave already-loaded logs on screen
+			// and just flag the error in the header while we retry.
+			if len(m.rawEvents) == 0 && m.viewport.Height > 0 {
+				m.viewport.SetContent(ui.ErrorFgStyle.Render(fmt.Sprintf(
+					"Error: %s\n\nRetrying in %s…", msg.Err.Error(), logsRetryDelay)))
 			}
-			return m, nil
+			return m, tea.Tick(logsRetryDelay, func(time.Time) tea.Msg {
+				return model.LogsRetryMsg{}
+			})
 		}
 		m.err = nil
 		if msg.Replace {
@@ -215,6 +227,16 @@ func (m *LogsView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.tailLogsCmd()
 		}
 		return m, nil
+
+	case model.LogsRetryMsg:
+		if !m.configLoaded {
+			return m, nil
+		}
+		if len(m.rawEvents) == 0 {
+			m.loading = true
+			return m, tea.Batch(m.spinner.Tick, m.fetchRecentCmd())
+		}
+		return m, m.tailLogsCmd()
 
 	case tea.KeyMsg:
 		if handled, cmd := m.filter.HandleKey(msg); handled {
@@ -342,6 +364,9 @@ func (m *LogsView) headerLine() string {
 	}
 	if m.wrap {
 		parts = append(parts, ui.DimStyle.Render("[wrap]"))
+	}
+	if m.err != nil && len(m.rawEvents) > 0 {
+		parts = append(parts, ui.ErrorFgStyle.Render(fmt.Sprintf("[fetch error — retrying in %s]", logsRetryDelay)))
 	}
 	return strings.Join(parts, "  ")
 }
