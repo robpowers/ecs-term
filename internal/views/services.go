@@ -162,7 +162,7 @@ func (m *ServicesView) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			svc := m.visible[cursor]
-			tv := NewTasksView(m.ctx, m.clients, svc.Name, svc.TaskDefARN)
+			tv := NewTasksView(m.ctx, m.clients, svc.Name)
 			return m, func() tea.Msg { return model.NavigatePushMsg{View: &tv} }
 		case key.Matches(msg, model.GlobalKeys.Describe):
 			cursor := m.table.Cursor()
