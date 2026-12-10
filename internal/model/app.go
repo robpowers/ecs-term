@@ -168,9 +168,10 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case LogEventsMsg:
-		if msg.Err != nil {
-			m.errOverlay.Show(msg.Err.Error())
-		} else {
+		// LogsView retries fetch failures on its own timer instead of a
+		// blocking overlay — these are usually transient (slow CloudWatch
+		// response, brief network blip), so surface it inline, not modally.
+		if msg.Err == nil {
 			m.statusBar.LastRefresh = time.Now()
 		}
 
